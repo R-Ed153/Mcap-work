@@ -1,12 +1,5 @@
 import json
 
-jsonToPythonTypes = {
-    "object": dict,
-    "array": list,
-    "string": str,
-    "numbers": [float, int],
-}
-
 filenames = [
     "nepse-listed-companies-2021",
     "nobel-prize-winners-by-year",
@@ -32,6 +25,8 @@ def getJSONType(pythonValue):
         return "string"
     elif isinstance(pythonValue, (float, int)):
         return "number"
+    elif pythonValue == bool:
+        return "boolean"
 
 
 def mcapSchemaReader(jsonObject):
@@ -57,15 +52,11 @@ def mcapSchemaReader(jsonObject):
                     else:
                         schema["properties"][key] = {
                             "type": "array",
-                            "items": {
-                                "type": "string" if type(item) == "string" else "number"
-                            },
+                            "items": {"type": getJSONType(item)},
                         }
 
         else:
-            schema["properties"][key] = {
-                "type": "string" if type(value) == "string" else "number"
-            }
+            schema["properties"][key] = {"type": getJSONType(value)}
 
     return schema
 
