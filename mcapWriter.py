@@ -1,8 +1,9 @@
 import json
+from datetime import datetime
 
 from mcap.writer import Writer
 
-from jsonReader import mcapSchemaReader
+from utilities import SchemaWriter
 
 
 class mcapWriter:
@@ -32,59 +33,52 @@ class mcapWriter:
                 obj = json.loads(line)
 
                 if obj["schema"] not in self.schemaDict:
-                    self.registerSchema(mcapObject=writer, jsonObject=obj)
+                    self.registerSchema(
+                        mcapObject=writer, jsonObject=obj, encoding=self.schemaEncoding
+                    )
 
-                timestamp = obj["timestamp"]
+                if obj["channel"] not in self.channelDict:
+                    self.registerChannel(
+                        topic=obj["channel"],
+                        encoding=self.messageEncoding,
+                        mcapObject=writer,
+                        schemaId=self.schemaDict[obj["schema"]].schemaId,
+                    )
+
+                recordTime = obj["timestamp"].strptime("%d-%m-%Y_%H:%M%:%S")
                 writer.add_message(
-                    channel_id=self.channelDict["channel"].channelId,
-                    log_time=timestamp,
-                    publish_time=timestamp,
+                    channel_id=self.channelDict[obj["channel"]].channelId,
+                    log_time=self.convert_to_ns(recordTime),
+                    publish_time=self.convert_to_ns(datetime.now().astimezone()),
                     data=line.encode("utf-8"),
                 )
             writer.finish()
 
-    def registerSchema(self, mcapObject, jsonObject):
-        new_schema = Schema(
-            jsonObject, encoding=self.schemaEncoding, mcapObject=mcapObject
+    def registerSchema(self, mcapObject, encoding, jsonObject):
+        new_schema = SchemaWriter(
+            name=jsonObject["schema"],
+            encoding=encoding,
+            mcapObject=mcapObject,
+            data=jsonObject["message"],
         )
         self.schemaDict[jsonObject["schema"]] = new_schema
 
-    def registerChannel(self, topic, mcapObject, schemaId, jsonObject):
+    def registerChannel(self, topic, encoding, schemaId):
         new_channel = Channel(
             topic=topic,
-            encoding=self.messageEncoding,
-            mcapObject=mcapObject,
+            encoding=encoding,
             schemaId=schemaId,
         )
-        self.schemaDict[jsonObject["channel"]] = new_channel
+        self.schemaDict[topic] = new_channel
 
-
-class Schema:
-    def __init__(self, encoding, jsonObject, mcapObject):
-        self.name = jsonObject["schema"]
-        self.encoding = encoding
-        self.schemaStructure = mcapSchemaReader(self.jsonObject).encode("utf-8")
-        self.mcapObject = mcapObject
-        self.schemaId = self.registerSchema()
-
-    def get_id(self):
-        return self.id
-
-    def registerSchema(self):
-        id = self.mcapObject.register_schema(
-            name=self.name,
-            encoding=self.encoding,
-            data=json.dumps(self.schemaStructure),
-        )
-        return id
+    def convert_to_ns(self, datetimeObj):
+        return datetimeObj.timestamp() * 1e9
 
 
 class Channel:
-    def __init__(self, topic, encoding, jsonObject, mcapObject, schemaId=0):
+    def __init__(self, topic, encoding, schemaId=0):
         self.topic = topic
         self.encoding = encoding
-        self.jsonObject = jsonObject
-        self.mcapObject = mcapObject
         self.schemaId = schemaId
 
     def registerChannel(self):
@@ -92,3 +86,7 @@ class Channel:
             topic=self.topic, messageEncoding=self.encoding, schemaId=self.schemaId
         )
         return id
+
+
+if __name__ == "__main__":
+    print(datetime.now().astimezone().tzinfo)
