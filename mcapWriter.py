@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 
+import ijson
 from mcap.writer import Writer
 
 from utilities import SchemaWriter
@@ -34,59 +35,86 @@ class mcapWriter:
 
                 if obj["schema"] not in self.schemaDict:
                     self.registerSchema(
-                        mcapObject=writer, jsonObject=obj, encoding=self.schemaEncoding
+                        mcapObject=writer,
+                        jsonObject=obj,
+                        schemaEncoding=self.schemaEncoding,
                     )
 
                 if obj["channel"] not in self.channelDict:
                     self.registerChannel(
                         topic=obj["channel"],
-                        encoding=self.messageEncoding,
+                        messageEncoding=self.messageEncoding,
                         mcapObject=writer,
                         schemaId=self.schemaDict[obj["schema"]].schemaId,
                     )
 
-                recordTime = obj["timestamp"].strptime("%d-%m-%Y_%H:%M%:%S")
                 writer.add_message(
                     channel_id=self.channelDict[obj["channel"]].channelId,
-                    log_time=self.convert_to_ns(recordTime),
-                    publish_time=self.convert_to_ns(datetime.now().astimezone()),
-                    data=line.encode("utf-8"),
+                    log_time=self.convert_to_ns(float(obj["log_time"])),
+                    publish_time=self.convert_to_ns(
+                        datetime.now().astimezone().timestamp()
+                    ),
+                    data=json.dumps(obj["message"]).encode("utf-8"),
                 )
             writer.finish()
 
-    def registerSchema(self, mcapObject, encoding, jsonObject):
+    def registerSchema(self, mcapObject, schemaEncoding, jsonObject):
         new_schema = SchemaWriter(
             name=jsonObject["schema"],
-            encoding=encoding,
+            schemaEncoding=schemaEncoding,
             mcapObject=mcapObject,
             data=jsonObject["message"],
         )
         self.schemaDict[jsonObject["schema"]] = new_schema
 
-    def registerChannel(self, topic, encoding, schemaId):
+    def registerChannel(self, topic, messageEncoding, mcapObject, schemaId):
         new_channel = Channel(
             topic=topic,
-            encoding=encoding,
+            messageEncoding=messageEncoding,
+            mcapObject=mcapObject,
             schemaId=schemaId,
         )
-        self.schemaDict[topic] = new_channel
+        self.channelDict[topic] = new_channel
 
     def convert_to_ns(self, datetimeObj):
-        return datetimeObj.timestamp() * 1e9
+        return int(datetimeObj * 1e9)
 
 
 class Channel:
-    def __init__(self, topic, encoding, schemaId=0):
+    def __init__(self, topic, messageEncoding, mcapObject, schemaId=0):
         self.topic = topic
-        self.encoding = encoding
+        self.messageEncoding = messageEncoding
+        self.mcapObject = mcapObject
         self.schemaId = schemaId
+        self.channelId = self.registerChannel()
 
     def registerChannel(self):
         id = self.mcapObject.register_channel(
-            topic=self.topic, messageEncoding=self.encoding, schemaId=self.schemaId
+            topic=self.topic,
+            message_encoding=self.messageEncoding,
+            schema_id=self.schemaId,
         )
         return id
 
 
+# test functions (to be deleted):
+def JSONStreamProvider(inputFilename, fileMode):
+    """converts a JSON file to a data stream"""
+    with open(inputFilename, fileMode) as inputFileStream:
+        parser = ijson.items(inputFileStream, "item")
+        for line in parser:
+            yield (json.dumps(line, default=str))
+
+
 if __name__ == "__main__":
-    print(datetime.now().astimezone().tzinfo)
+    inputFileStream = JSONStreamProvider(
+        "testingDatasets/weather-data/Weather Data.json", "r"
+    )
+
+    mcapWriterTest = mcapWriter(
+        outputFilename="testingDatasets/mcapFiles/Weather Data.mcap",
+        inputStream=inputFileStream,
+    )
+    mcapWriterTest.writeFile()
+    # print(next(inputFileStream))
+# mcapWriter()

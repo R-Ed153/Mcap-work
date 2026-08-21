@@ -1,6 +1,10 @@
 import csv
 import json
 from datetime import datetime
+from random import randint
+
+testSchemas = ["Kenya", "Uganda", "Tanzania"]
+testChannels = ["/Nairobi", "/Kampala", "/Dodoma"]
 
 
 def splitTimeRange(startTime, endTime, periods):
@@ -13,8 +17,10 @@ def splitTimeRange(startTime, endTime, periods):
 
 
 with (
-    open("weather-data/Weather Data.json", mode="w") as outputFile,
-    open("weather-data/Weather Data.csv", mode="r", newline="") as inputFile,
+    open("testingDatasets/weather-data/Weather Data.json", mode="w") as outputFile,
+    open(
+        "testingDatasets/weather-data/Weather Data.csv", mode="r", newline=""
+    ) as inputFile,
 ):
     reader = csv.reader(inputFile)
     header = next(reader)
@@ -28,13 +34,13 @@ with (
     outputFile.write("[")
     for row in reader:
         entry = {
-            "schema": "WeatherData",
-            "channel": "/WeatherSensors",
-            "data": {},
+            "schema": testSchemas[randint(0, 2)],
+            "channel": testChannels[randint(0, 2)],
+            "message": {},
             "log_time": next(publishTime),
         }
         for index, item in enumerate(row):
-            entry["data"][header[index]] = item
+            entry["message"][header[index]] = item
 
         print(entry)
         if not counter:
