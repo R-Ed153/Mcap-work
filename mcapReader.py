@@ -1,9 +1,6 @@
-from mcap.reader import make_reader
-from mcap_protobuf.decoder import DecoderFactory as ProtobufDecoderFactory
-from mcap_ros1.decoder import DecoderFactory as Ros1DecoderFactory
-from mcap_ros2.decoder import DecoderFactory as Ros2DecoderFactory
+import os
 
-from utilities import Channel, SchemaReader
+from mcap.reader import make_reader
 
 """schema encoding/ message encoding/ decoder
 ros1msg/ ros1/ mcap_ros1
@@ -11,20 +8,13 @@ ros2msg/ cdr/ mcap_ros2
 protobuf/ protobuf/ mcap_protobuf
 """
 
-inputFile = "./mcap_dataset/Visual_Challenge_0.mcap"
+inputFile = "./testingDatasets/mcapFiles/Weather Data.mcap"
 
 
 class mcapReader:
-    def __init__(self, mcapFile, mode="rb"):
-        self.mcapFile = open(mcapFile, mode)
-        self.reader = make_reader(
-            self.mcapFile,
-            decoder_factories=[
-                Ros1DecoderFactory(),
-                Ros2DecoderFactory(),
-                ProtobufDecoderFactory(),
-            ],
-        )
+    def __init__(self, mcapFile):
+        self.mcapFile = self.openfileStream(mcapFile)
+        self.reader = make_reader(self.mcapFile)
         self.initFileParameters()
 
     def __enter__(self):
@@ -32,55 +22,24 @@ class mcapReader:
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.mcapFile.close()
+        return False
 
-    def __del__(self):
-        if self.mcapFile:
-            self.mcapFile.close()
+    def openfileStream(self, filePath):
+        if not os.path.isfile(filePath):
+            raise FileNotFoundError(f"File {filePath} couldn't be found")
+        if not os.access(filePath, os.R_OK):
+            raise PermissionError(f"File {filePath} couldn't be opened.")
+        return open(filePath, "rb")
 
-    # obtain the channel,schema,topics of the file
+    # obtain the channels,schema of the file
     def initFileParameters(self):
         self.channelDict = {}
         self.schemaDict = {}
-        self.topicList = []
         summary = self.reader.get_summary()
-        if summary:
-            for channel in summary.channels.values():
-                self.channelDict[channel.id] = Channel(
-                    id=channel.id,
-                    topic=channel.topic,
-                    message_encoding=channel.message_encoding,
-                    schema_id=channel.schema_id,
-                    metadata=channel.metadata,
-                )
-            for schema in summary.schemas.values():
-                self.schemaDict[schema.id] = SchemaReader(
-                    id=schema.id,
-                    name=schema.name,
-                    encoding=schema.encoding,
-                    data=schema.data,
-                )
-
-        else:
-            for schema, channel, message in self.reader.iter_decoded_messages():
-                self.schemaDict[schema.id] = SchemaReader(
-                    id=schema.id, name=schema.name, encoding="jsonschema"
-                )
-
-                self.channelDict[channel.id] = Channel(
-                    id=channel.id,
-                    topic=channel.topic,
-                    message_encoding=channel.message_encoding,
-                    schema_id=channel.schema_id,
-                    metadata=channel.metadata,
-                )
-
-        for channel in self.channelDict.values():
-            if channel.topic not in self.topicList:
-                self.topicList.append(channel.topic)
 
     # accessor functions for the class
     def getTopicList(self):
-        return self.topicList
+        return list(self.channelDict.keys())
 
     def getChannelDict(self):
         return self.channelDict
@@ -95,6 +54,5 @@ class mcapReader:
 # test script
 if __name__ == "__main__":
     with mcapReader(inputFile) as readerObject:
-        readerObject = mcapReader("./mcap_dataset/Visual_Challenge_0.mcap")
-        print(list(readerObject.schemaDict.values())[0])
-        # print(readerObject.channelDict)
+        # print(list(readerObject.schemaDict.values())[0])
+        print(readerObject.channelDict)

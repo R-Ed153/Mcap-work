@@ -4,8 +4,8 @@ from jsonReader import mcapSchemaReader
 
 
 class Schema:
-    def __init__(self, id, name, schemaEncoding, data):
-        self.schemaId = id
+    def __init__(self, schemaId, name, schemaEncoding, data):
+        self.schemaId = schemaId
         self.name = name
         self.schemaEncoding = schemaEncoding
         self.data = data
@@ -18,7 +18,7 @@ class Schema:
 class SchemaWriter(Schema):
     def __init__(self, name, schemaEncoding, mcapObject, data):
         super().__init__(
-            id=0,
+            schemaId=0,
             name=name,
             schemaEncoding=schemaEncoding,
             data=None,
@@ -37,36 +37,71 @@ class SchemaWriter(Schema):
         return schemaId
 
     def _encodeSchema(self):
-        return json.dumps(mcapSchemaReader(self.data)).encode("utf-8")
+        return (json.dumps(mcapSchemaReader(self.data))).encode("utf-8")
 
 
 class SchemaReader(Schema):
-    def __init__(self, id, name, encoding, data):
+    def __init__(self, schemaId, name, schemaEncoding, data):
         super().__init__(
-            id=id,
+            schemaId=schemaId,
             name=name,
-            encoding=encoding,
-            data=self.decodeSchemaData(data, encoding),
+            schemaEncoding=schemaEncoding,
+            data=self.decodeSchemaData(data, schemaEncoding),
         )
 
     def decodeSchemaData(self, data, encoding):
-        if encoding in ("ros2msg", "ros1msg", "omgidl", "jsonschema"):
-            definition = data.decode("utf-8")
-            if encoding == "jsonchema":
-                definition = json.loads(definition)
+        if encoding in ("jsonschema"):
+            definition = json.loads(data.decode("utf-8"))
+        else:
+            raise ValueError("This schema encoding is not yet supported")
         return definition
 
 
 class Channel:
-    def __init__(self, id, topic, encoding, schema_id, metadata=None):
-        self.id = id
+    def __init__(self, channelId, topic, messageEncoding, schemaDetails, metadata=None):
+        self.channelId = channelId
         self.topic = topic
-        self.encoding = encoding
-        self.schema_id = schema_id
+        self.messageEncoding = messageEncoding
+        self.schemaDetails = schemaDetails
         self.metadata = metadata
 
     def get_topic(self):
         return self.topic
 
     def __repr__(self):
-        return f"{self.id}: {self.message_encoding}, {self.topic}"
+        return f"({self.channelId}: {self.messageEncoding}, {self.topic},{self.metadata},{self.schemaDetails})"
+
+
+class ChannelWriter(Channel):
+    def __init__(
+        self, topic, messageEncoding, mcapObject, schemaDetails, metadata=None
+    ):
+        super().__init__(
+            topic=topic,
+            messageEncoding=messageEncoding,
+            schemaDetails=schemaDetails,
+            channelId=0,
+            metadata=metadata,
+        )
+
+        self.mcapObject = mcapObject
+        self.channelId = self.registerChannel()
+
+    def registerChannel(self):
+        id = self.mcapObject.register_channel(
+            topic=self.topic,
+            message_encoding=self.messageEncoding,
+            schema_id=self.schemaDetails["schemaID"],
+        )
+        return id
+
+
+class ChannelReader(Channel):
+    def __init__(self, channelId, topic, messageEncoding, schemaDetails, metadata=None):
+        super().__init__(
+            channelId=channelId,
+            topic=topic,
+            messageEncoding=messageEncoding,
+            schemaDetails=schemaDetails,
+            metadata=metadata,
+        )

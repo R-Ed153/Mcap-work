@@ -4,7 +4,7 @@ from datetime import datetime
 import ijson
 from mcap.writer import Writer
 
-from utilities import SchemaWriter
+from utilities import ChannelWriter, SchemaWriter
 
 
 class mcapWriter:
@@ -45,7 +45,10 @@ class mcapWriter:
                         topic=obj["channel"],
                         messageEncoding=self.messageEncoding,
                         mcapObject=writer,
-                        schemaId=self.schemaDict[obj["schema"]].schemaId,
+                        schemaDetails={
+                            "schemaID": self.schemaDict[obj["schema"]].schemaId,
+                            "schemaName": self.schemaDict[obj["schema"]].name,
+                        },
                     )
 
                 writer.add_message(
@@ -67,34 +70,17 @@ class mcapWriter:
         )
         self.schemaDict[jsonObject["schema"]] = new_schema
 
-    def registerChannel(self, topic, messageEncoding, mcapObject, schemaId):
-        new_channel = Channel(
+    def registerChannel(self, topic, messageEncoding, mcapObject, schemaDetails):
+        new_channel = ChannelWriter(
             topic=topic,
             messageEncoding=messageEncoding,
             mcapObject=mcapObject,
-            schemaId=schemaId,
+            schemaDetails=schemaDetails,
         )
         self.channelDict[topic] = new_channel
 
     def convert_to_ns(self, datetimeObj):
         return int(datetimeObj * 1e9)
-
-
-class Channel:
-    def __init__(self, topic, messageEncoding, mcapObject, schemaId=0):
-        self.topic = topic
-        self.messageEncoding = messageEncoding
-        self.mcapObject = mcapObject
-        self.schemaId = schemaId
-        self.channelId = self.registerChannel()
-
-    def registerChannel(self):
-        id = self.mcapObject.register_channel(
-            topic=self.topic,
-            message_encoding=self.messageEncoding,
-            schema_id=self.schemaId,
-        )
-        return id
 
 
 # test functions (to be deleted):
