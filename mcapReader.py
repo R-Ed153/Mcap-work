@@ -113,7 +113,7 @@ class mcapReader:
     def getSchemaDict(self):
         return self.schemaDict
 
-    def getMessage(self, message):
+    def decodeMessage(self, message):
         if self.messageEncoding == "json":
             decodedMessage = Message(
                 channelId=message.channel_id,
