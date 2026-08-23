@@ -12,7 +12,7 @@ class Schema:
 
     # function to decode schema data
     def __repr__(self):
-        return f"{self.schemaId}: {self.schemaEncoding}, {self.name}, {self.data}"
+        return f"{self.schemaId}: schemaEncoding: {self.schemaEncoding}, name: {self.name}, schemaStructure: {self.data}"
 
 
 class SchemaWriter(Schema):
@@ -46,11 +46,12 @@ class SchemaReader(Schema):
             schemaId=schemaId,
             name=name,
             schemaEncoding=schemaEncoding,
-            data=self.decodeSchemaData(data, schemaEncoding),
+            data=None,
         )
+        self.data = self.decodeSchemaData(schemaEncoding=schemaEncoding, data=data)
 
-    def decodeSchemaData(self, data, encoding):
-        if encoding in ("jsonschema"):
+    def decodeSchemaData(self, schemaEncoding, data):
+        if schemaEncoding in ("jsonschema"):
             definition = json.loads(data.decode("utf-8"))
         else:
             raise ValueError("This schema encoding is not yet supported")
@@ -69,7 +70,7 @@ class Channel:
         return self.topic
 
     def __repr__(self):
-        return f"({self.channelId}: {self.messageEncoding}, {self.topic},{self.metadata},{self.schemaDetails})"
+        return f"({self.channelId}: messageEncoding: {self.messageEncoding}, topic: {self.topic}, metadata: {self.metadata}, schemaDetails: {self.schemaDetails})"
 
 
 class ChannelWriter(Channel):
@@ -91,7 +92,7 @@ class ChannelWriter(Channel):
         id = self.mcapObject.register_channel(
             topic=self.topic,
             message_encoding=self.messageEncoding,
-            schema_id=self.schemaDetails["schemaID"],
+            schema_id=self.schemaDetails["schemaId"],
         )
         return id
 

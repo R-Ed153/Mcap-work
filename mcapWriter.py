@@ -26,6 +26,7 @@ class mcapWriter:
         with open(self.outputFilename, "wb") as f:
             writer = Writer(f)
             writer.start()
+            sequenceCounter = 0  # for the sequence part of the message
 
             for line in self.inputStream:
                 line = line.strip()
@@ -46,7 +47,7 @@ class mcapWriter:
                         messageEncoding=self.messageEncoding,
                         mcapObject=writer,
                         schemaDetails={
-                            "schemaID": self.schemaDict[obj["schema"]].schemaId,
+                            "schemaId": self.schemaDict[obj["schema"]].schemaId,
                             "schemaName": self.schemaDict[obj["schema"]].name,
                         },
                     )
@@ -58,7 +59,9 @@ class mcapWriter:
                         datetime.now().astimezone().timestamp()
                     ),
                     data=json.dumps(obj["message"]).encode("utf-8"),
+                    sequence=sequenceCounter,
                 )
+                sequenceCounter = sequenceCounter + 1
             writer.finish()
 
     def registerSchema(self, mcapObject, schemaEncoding, jsonObject):
