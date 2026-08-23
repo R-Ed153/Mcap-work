@@ -1,9 +1,8 @@
-import json
 import os
 
 from mcap.reader import make_reader
 
-from utilities import ChannelReader, SchemaReader
+from utilities import ChannelReader, Message, SchemaReader
 
 """schema encoding/ message encoding/ decoder
 ros1msg/ ros1/ mcap_ros1
@@ -63,8 +62,11 @@ class mcapReader:
                     },
                 )
 
+            self.earliestLogTime = summary.statistics.message_start_time
+            self.latestLogTime = summary.statistics.message_end_time
+
         else:
-            for schema, channel, ___ in self.reader.iter_messages():
+            for schema, channel, message in self.reader.iter_messages():
                 if schema.name not in self.schemaDict:
                     self.schemaDict[schema.name] = SchemaReader(
                         schemaId=schema.id,
@@ -86,10 +88,23 @@ class mcapReader:
                             ),
                         },
                     )
+                    if self.earliestLogTime is None:
+                        self.earliestLogTime = message.log_time
+                    self.latestLogTime = message.log_time
 
-    def getMessage(self):
-        for ___, ____, message in self.reader.iter_messages():
-            yield (self.decodeMessage(message))
+    def getMessageStream(
+        self,
+        startTime=None,
+        endTime=None,
+        reverser=False,
+        topics=None,
+    ):
+        startTime = self.earliestLogTime if startTime == None else startTime
+        endTime = self.latestLogTime if endTime == None else endTime
+        for ___, ____, message in self.reader.iter_messages(
+            start_time=startTime, end_time=endTime, topics=None, reverse=False
+        ):
+            yield self.decodeMessage(message)
 
     # accessor functions for the class
     def getChannelDict(self):
@@ -98,18 +113,26 @@ class mcapReader:
     def getSchemaDict(self):
         return self.schemaDict
 
-    def decodeMessage(self, message):
+    def getMessage(self, message):
         if self.messageEncoding == "json":
-            message["data"] = json.loads(message.data.decode("utf-8"))
-            return message
+            decodedMessage = Message(
+                channelId=message.channel_id,
+                sequence=message.sequence,
+                log_time=message.log_time,
+                publish_time=message.publish_time,
+                messageEncoding=self.messageEncoding,
+                data=message.data,
+            )
         else:
             raise ValueError("This message Encoding is not yet supported.")
+
+        return decodedMessage
 
 
 # test script
 if __name__ == "__main__":
     with mcapReader(inputFile, messageEncoding="json") as readerObject:
         # print(list(readerObject.schemaDict.values())[0])
-        print(readerObject.channelDict)
-        for message in readerObject.getMessage():
+        # print(readerObject.channelDict)
+        for message in readerObject.getMessageStream():
             print(message)

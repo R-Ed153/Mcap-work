@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 
 from jsonReader import mcapSchemaReader
 
@@ -106,3 +107,27 @@ class ChannelReader(Channel):
             schemaDetails=schemaDetails,
             metadata=metadata,
         )
+
+
+class Message:
+    def __init__(
+        self, channelId, sequence, log_time, publish_time, messageEncoding, data
+    ):
+        self.channelId = channelId
+        self.sequence = sequence
+        self.log_time = self.convertTime(log_time)
+        self.publish_time = self.convertTime(publish_time)
+        self.messageEncoding = messageEncoding
+        self.data = self.decodeData(data)
+
+    def decodeData(self, data):
+        if self.messageEncoding == "json":
+            return json.loads(data.decode("utf-8"))
+
+    def convertTime(self, timestamp_ns):
+        timestamp_s = timestamp_ns / 1e9
+
+        return datetime.fromtimestamp(timestamp=timestamp_s)  # noqa: DTZ006
+
+    def __repr__(self):
+        return f"publish_time:{self.publish_time}, log_time: {self.log_time}, data:{self.data}"
